@@ -1,0 +1,45 @@
+:: Start LocalStack in detached mode
+localstack start -d
+
+:: Verify service status
+localstack status services
+
+:: Create S3 bucket
+awslocal s3 mb s3://lecafe-menus
+
+:: Verify S3 bucket is created
+awslocal s3 ls
+
+:: Create and upload menu.txt file
+echo Coffee Menu > menu.txt
+awslocal s3 cp menu.txt s3://lecafe-menus/menu.txt
+
+:: Verify the file is in the S3 bucket
+awslocal s3 ls s3://lecafe-menus/
+
+:: Create IAM User
+awslocal iam create-user --user-name lecafe-app
+
+:: Verify IAM User is created
+awslocal iam list-users
+
+:: Attach S3 Read-Only Access policy to the IAM user
+awslocal iam attach-user-policy --user-name lecafe-app --policy-arn arn:aws:iam::aws:policy/AmazonS3ReadOnlyAccess
+
+:: Create SQS queue
+awslocal sqs create-queue --queue-name lecafe-orders
+
+:: Get queue URL
+awslocal sqs get-queue-url --queue-name lecafe-orders
+
+:: Send SQS message (CMD-safe double quotes escaping)
+awslocal sqs send-message --queue-url http://localhost:4566/000000000000/lecafe-orders --message-body "{\"item\":\"Latte\",\"size\":\"large\"}"
+
+:: Receive SQS message to verify processing
+awslocal sqs receive-message --queue-url http://localhost:4566/000000000000/lecafe-orders
+
+:: Inspect LocalStack health status
+curl http://localhost:4566/_localstack/health
+
+:: Stop LocalStack when finished
+localstack stop
